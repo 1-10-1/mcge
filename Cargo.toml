@@ -2,3 +2,11 @@
 name = "origin"
 version = "0.1.0"
 edition = "2021"
+
+[dependencies]
+glfw = { version = "0.63", default-features = false, features = [
+    "src-build",
+    "x11",
+    "wayland",
+    "raw-window-handle-v0-6",
+] }
