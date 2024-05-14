@@ -11,7 +11,8 @@ fn main() -> ExitCode {
 
     glfw.window_hint(WindowHint::ClientApi(ClientApiHint::NoApi));
 
-    let Some((window, _events)) = glfw.create_window(800, 600, "Origin", WindowMode::Windowed)
+    let Some((window, _events)) =
+        glfw.create_window(800, 600, "Origin", WindowMode::Windowed)
     else {
         return ExitCode::FAILURE;
     };

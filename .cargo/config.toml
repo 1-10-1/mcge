@@ -1,0 +1,15 @@
+[alias]
+c = "check --workspace --all-features"
+b = "build --workspace --all-features"
+br = "build --workspace --release"
+r = "run -p spinning-cube"
+cl = "clippy --workspace --all-features -- -D warnings"
+f = "fmt --all"
+
+[build]
+jobs = 8
+rustflags = ["-Adead_code", "-Aunused_variables", "-Aunused_imports", "-Aunused_mut", "-Aunreachable_pub"]
+
+[target.x86_64-unknown-linux-gnu]
+linker = "clang"
+rustflags = ["-C", "link-arg=-fuse-ld=mold", "-Adead_code", "-Aunused_variables", "-Aunused_imports", "-Aunused_mut", "-Aunreachable_pub"]

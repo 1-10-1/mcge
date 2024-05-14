@@ -15,3 +15,90 @@ glfw = { version = "0.63", default-features = false, features = [
     "wayland",
     "raw-window-handle-v0-6",
 ] }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_unsafe = "deny"
+
+future_incompatible = { level = "deny", priority = -1 }
+rust_2018_idioms = { level = "deny", priority = -1 }
+nonstandard_style = { level = "deny", priority = -1 }
+
+missing_debug_implementations = "warn"
+
+let_underscore_drop = "deny"
+let_underscore_lock = "deny"
+unused_must_use = "deny"
+macro_use_extern_crate = "deny"
+meta_variable_misuse = "deny"
+non_ascii_idents = "deny"
+noop_method_call = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"
+panic_in_result_fn = "deny"
+
+expect_used = "warn"
+panic = "warn"
+cast_possible_wrap = "warn"
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
+enum_glob_use = "warn"
+large_enum_variant = "warn"
+large_stack_arrays = "warn"
+large_stack_frames = "warn"
+mem_forget = "warn"
+rc_mutex = "warn"
+await_holding_lock = "warn"
+
+unused_self = "allow"
+multiple_unsafe_ops_per_block = "allow"
+missing_const_for_fn = "allow"
+wildcard_imports = "allow"
+indexing_slicing = "allow"
+module_name_repetitions = "allow"
+similar_names = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+too_many_lines = "allow"
+needless_pass_by_ref_mut = "allow"
+unnecessary_wraps = "allow"
+cast_precision_loss = "allow"
+
+[profile.dev]
+debug = 2
+opt-level = 0
+incremental = true
+overflow-checks = true
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+debug = "line-tables-only"
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+overflow-checks = false
+incremental = false
+
+[profile.profiling]
+inherits = "release"
+debug = true
+strip = false
+lto = false
+panic = "unwind"
+
+[profile.dist]
+inherits = "release"
+strip = "symbols"
+debug = false
