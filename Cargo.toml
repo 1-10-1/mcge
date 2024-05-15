@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["projects/spinning-cube"]
+members = ["crates/origin", "projects/spinning-cube"]
 default-members = ["projects/spinning-cube"]
 
 [workspace.package]
@@ -9,12 +9,17 @@ edition = "2021"
 publish = false
 
 [workspace.dependencies]
+origin = { path = "crates/origin" }
+ash = "0.38.0"
+ash-window = "0.13.0"
+raw-window-handle = { version = "0.6", features = ["std"] }
 glfw = { version = "0.63", default-features = false, features = [
     "src-build",
     "x11",
     "wayland",
     "raw-window-handle-v0-6",
 ] }
+thiserror = "2"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
