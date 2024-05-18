@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 origin = { path = "crates/origin" }
+anyhow = "1"
 ash = "0.38.0"
 ash-window = "0.13.0"
 raw-window-handle = { version = "0.6", features = ["std"] }
@@ -20,6 +21,9 @@ glfw = { version = "0.63", default-features = false, features = [
     "raw-window-handle-v0-6",
 ] }
 thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = { version = "0.2.5", features = ["parking_lot"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
