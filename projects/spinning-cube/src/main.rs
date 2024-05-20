@@ -1,7 +1,6 @@
 use std::process::ExitCode;
 
-use glfw::{ClientApiHint, WindowHint, WindowMode};
-use origin::{logging, renderer::vulkan::Instance};
+use origin::{application::Application, logging};
 
 fn main() -> ExitCode {
     let _logging = match logging::init() {
@@ -13,32 +12,15 @@ fn main() -> ExitCode {
         }
     };
 
-    let Ok(mut glfw) = glfw::init(|error, description| {
-        tracing::error!(target: "glfw", ?error, %description, "GLFW error");
-    }) else {
-        return ExitCode::FAILURE;
-    };
-
-    glfw.window_hint(WindowHint::ClientApi(ClientApiHint::NoApi));
-
-    let Some((window, _events)) =
-        glfw.create_window(800, 600, "Origin", WindowMode::Windowed)
-    else {
-        return ExitCode::FAILURE;
-    };
-
-    let _instance = match Instance::new(&window) {
-        Ok(instance) => instance,
+    match Application::new().map(Application::run) {
+        Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            tracing::error!(%error, "failed to create Vulkan instance");
+            tracing::error!(
+                error = %format_args!("{error:#}"),
+                "application failed"
+            );
 
-            return ExitCode::FAILURE;
+            ExitCode::FAILURE
         }
-    };
-
-    while !window.should_close() {
-        glfw.wait_events();
     }
-
-    ExitCode::SUCCESS
 }

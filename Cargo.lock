@@ -347,6 +347,7 @@ dependencies = [
  "anyhow",
  "ash",
  "ash-window",
+ "glfw",
  "raw-window-handle",
  "thiserror",
  "tracing",
@@ -508,7 +509,6 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 name = "spinning-cube"
 version = "0.1.0"
 dependencies = [
- "glfw",
  "origin",
  "tracing",
 ]
