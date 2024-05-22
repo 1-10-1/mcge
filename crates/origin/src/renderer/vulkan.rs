@@ -1,5 +1,6 @@
+mod context;
 mod error;
 mod object;
 
-pub use error::VulkanError;
-pub use object::Instance;
+pub(crate) use context::create_surface;
+pub(crate) use object::Surface;

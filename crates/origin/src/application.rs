@@ -1,13 +1,13 @@
-use std::fmt;
+use std::{fmt, rc::Rc};
 
 use anyhow::{Context, Result};
 use glfw::{ClientApiHint, WindowHint, WindowMode};
 
-use crate::renderer::vulkan::Instance;
+use crate::renderer::vulkan::{self, Surface};
 
 pub struct Application {
-    _instance: Instance,
-    window: glfw::PWindow,
+    _surface: Surface,
+    window: Rc<glfw::PWindow>,
     glfw: glfw::Glfw,
 }
 
@@ -36,9 +36,12 @@ impl Application {
 
         tracing::info!("window created");
 
-        let instance = Instance::new(&window).context("initialize Vulkan")?;
+        let window = Rc::new(window);
 
-        Ok(Self { _instance: instance, window, glfw })
+        let surface = vulkan::create_surface(&window)
+            .context("initialize Vulkan presentation surface")?;
+
+        Ok(Self { _surface: surface, window, glfw })
     }
 
     pub fn run(mut self) {

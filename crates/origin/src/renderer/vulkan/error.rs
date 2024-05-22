@@ -2,11 +2,21 @@ use ash::vk;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
-pub enum VulkanError {
+pub(crate) enum VulkanError {
     #[error("failed to load Vulkan: {0}")]
     Loader(#[from] ash::LoadingError),
-    #[error("display handle unavailable: {0}")]
-    DisplayHandle(#[from] raw_window_handle::HandleError),
+    #[error("native window or display handle unavailable: {0}")]
+    WindowHandle(#[from] raw_window_handle::HandleError),
     #[error("{operation} failed: {result}")]
     Call { operation: &'static str, result: vk::Result },
+}
+
+pub(super) trait VulkanResultExt<T> {
+    fn operation(self, operation: &'static str) -> Result<T, VulkanError>;
+}
+
+impl<T> VulkanResultExt<T> for Result<T, vk::Result> {
+    fn operation(self, operation: &'static str) -> Result<T, VulkanError> {
+        self.map_err(|result| VulkanError::Call { operation, result })
+    }
 }
