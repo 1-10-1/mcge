@@ -57,10 +57,147 @@ pub(crate) fn create_surface(
 
     tracing::debug!("Vulkan surface created");
 
-    Ok(object::Surface {
-        handle,
-        loader,
-        _instance: instance,
-        _window: window.clone(),
-    })
+    Ok(object::Surface { handle, loader, instance, _window: window.clone() })
+}
+
+struct PhysicalDevice {
+    handle: vk::PhysicalDevice,
+    properties: vk::PhysicalDeviceProperties,
+    family: u32,
+}
+
+fn select_physical_device(
+    surface: &object::Surface,
+) -> Result<PhysicalDevice, VulkanError> {
+    let instance = &surface.instance.handle;
+
+    // SAFETY: The surface retains the live instance used for all queries.
+    let devices = unsafe { instance.enumerate_physical_devices() }
+        .operation("enumerate physical devices")?;
+
+    let mut rejections = Vec::new();
+
+    for physical in devices {
+        // SAFETY: The physical device was enumerated from this instance.
+        let properties =
+            unsafe { instance.get_physical_device_properties(physical) };
+
+        let name = properties
+            .device_name_as_c_str()
+            .map_or_else(|_| "unnamed device".into(), |s| s.to_string_lossy());
+
+        let mut reject = |reason: &str| {
+            tracing::debug!(
+                device = %name,
+                reason,
+                "Vulkan device rejected"
+            );
+
+            rejections.push(format!("{name}: {reason}"));
+        };
+
+        if properties.api_version < vk::API_VERSION_1_3 {
+            reject("requires Vulkan 1.3");
+
+            continue;
+        }
+
+        // SAFETY: The physical device belongs to the live instance.
+        let extensions =
+            unsafe { instance.enumerate_device_extension_properties(physical) }
+                .operation("enumerate device extensions")?;
+
+        if !extensions.iter().any(|extension| {
+            extension.extension_name_as_c_str().ok()
+                == Some(ash::khr::swapchain::NAME)
+        }) {
+            reject("missing VK_KHR_swapchain");
+
+            continue;
+        }
+
+        let mut vulkan11 = vk::PhysicalDeviceVulkan11Features::default();
+
+        let mut vulkan12 = vk::PhysicalDeviceVulkan12Features::default();
+
+        let mut vulkan13 = vk::PhysicalDeviceVulkan13Features::default();
+
+        let mut features = vk::PhysicalDeviceFeatures2::default()
+            .push_next(&mut vulkan11)
+            .push_next(&mut vulkan12)
+            .push_next(&mut vulkan13);
+
+        // SAFETY: The device belongs to the instance and the feature
+        // chain points to live output structs.
+        unsafe {
+            instance.get_physical_device_features2(physical, &mut features)
+        };
+
+        let missing: Vec<_> = [
+            ("multiDrawIndirect", features.features.multi_draw_indirect),
+            ("shaderInt64", features.features.shader_int64),
+            ("shaderDrawParameters", vulkan11.shader_draw_parameters),
+            ("runtimeDescriptorArray", vulkan12.runtime_descriptor_array),
+            (
+                "shaderSampledImageArrayNonUniformIndexing",
+                vulkan12.shader_sampled_image_array_non_uniform_indexing,
+            ),
+            ("bufferDeviceAddress", vulkan12.buffer_device_address),
+            ("synchronization2", vulkan13.synchronization2),
+            ("dynamicRendering", vulkan13.dynamic_rendering),
+        ]
+        .into_iter()
+        .filter_map(|(name, supported)| {
+            (supported == vk::FALSE).then_some(name)
+        })
+        .collect();
+
+        if !missing.is_empty() {
+            reject(&format!("unsupported features: {}", missing.join(", ")));
+
+            continue;
+        }
+
+        // SAFETY: The physical device belongs to the live instance.
+        let queues = unsafe {
+            instance.get_physical_device_queue_family_properties(physical)
+        };
+
+        for (index, queue) in queues.iter().enumerate() {
+            if !queue.queue_flags.contains(vk::QueueFlags::GRAPHICS) {
+                continue;
+            }
+
+            let family = u32::try_from(index)?;
+
+            // SAFETY: The family belongs to the enumerated device, and
+            // the device and surface belong to the same live instance.
+            let present = unsafe {
+                surface.loader.get_physical_device_surface_support(
+                    physical,
+                    family,
+                    surface.handle,
+                )
+            }
+            .operation("query presentation support")?;
+
+            if present {
+                return Ok(PhysicalDevice {
+                    handle: physical,
+                    properties,
+                    family,
+                });
+            }
+        }
+
+        reject("no graphics queue can present to this surface");
+    }
+
+    let reason = if rejections.is_empty() {
+        String::from("no physical devices enumerated")
+    } else {
+        format!("\n   - {}", rejections.join("\n   - "))
+    };
+
+    Err(VulkanError::NoGraphicsDevice(reason))
 }

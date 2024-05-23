@@ -18,7 +18,7 @@ impl Drop for Instance {
 pub(crate) struct Surface {
     pub(super) handle: vk::SurfaceKHR,
     pub(super) loader: ash::khr::surface::Instance,
-    pub(super) _instance: Rc<Instance>,
+    pub(super) instance: Rc<Instance>,
     pub(super) _window: Rc<PWindow>,
 }
 

@@ -9,6 +9,10 @@ pub(crate) enum VulkanError {
     WindowHandle(#[from] raw_window_handle::HandleError),
     #[error("{operation} failed: {result}")]
     Call { operation: &'static str, result: vk::Result },
+    #[error("no suitable Vulkan graphics device: {0}")]
+    NoGraphicsDevice(String),
+    #[error("invalid queue family index: {0}")]
+    QueueFamilyIndex(#[from] std::num::TryFromIntError),
 }
 
 pub(super) trait VulkanResultExt<T> {
