@@ -9,7 +9,33 @@ use super::{
     object,
 };
 
-pub(crate) fn create_surface(
+pub(crate) struct Context {
+    pub(super) surface: object::Surface,
+    pub(super) physical: vk::PhysicalDevice,
+    pub(super) properties: vk::PhysicalDeviceProperties,
+    pub(super) family: u32,
+}
+
+pub(crate) fn create(window: &Rc<PWindow>) -> Result<Context, VulkanError> {
+    let surface = create_surface(window)?;
+
+    let PhysicalDevice { handle: physical, properties, family } =
+        select_physical_device(&surface)?;
+
+    let name = properties
+        .device_name_as_c_str()
+        .map_or_else(|_| "unnamed device".into(), |s| s.to_string_lossy());
+
+    tracing::info!(
+        device = %name,
+        queue_family = family,
+        "Vulkan device selected"
+    );
+
+    Ok(Context { surface, physical, properties, family })
+}
+
+fn create_surface(
     window: &Rc<PWindow>,
 ) -> Result<object::Surface, VulkanError> {
     let display = window.display_handle()?.as_raw();
