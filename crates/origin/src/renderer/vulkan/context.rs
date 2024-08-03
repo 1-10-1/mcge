@@ -10,9 +10,11 @@ use super::{
 };
 
 pub(crate) struct Context {
+    pub(super) device: Rc<object::Device>,
     pub(super) surface: object::Surface,
     pub(super) physical: vk::PhysicalDevice,
     pub(super) properties: vk::PhysicalDeviceProperties,
+    pub(super) queue: vk::Queue,
     pub(super) family: u32,
 }
 
@@ -32,7 +34,54 @@ pub(crate) fn create(window: &Rc<PWindow>) -> Result<Context, VulkanError> {
         "Vulkan device selected"
     );
 
-    Ok(Context { surface, physical, properties, family })
+    let priorities = [1.0];
+
+    let queue_infos = [vk::DeviceQueueCreateInfo::default()
+        .queue_family_index(family)
+        .queue_priorities(&priorities)];
+
+    let device_extensions = [ash::khr::swapchain::NAME.as_ptr()];
+
+    let core = vk::PhysicalDeviceFeatures::default()
+        .multi_draw_indirect(true)
+        .shader_int64(true);
+
+    let mut vulkan11 = vk::PhysicalDeviceVulkan11Features::default()
+        .shader_draw_parameters(true);
+
+    let mut vulkan12 = vk::PhysicalDeviceVulkan12Features::default()
+        .runtime_descriptor_array(true)
+        .shader_sampled_image_array_non_uniform_indexing(true)
+        .buffer_device_address(true);
+
+    let mut vulkan13 = vk::PhysicalDeviceVulkan13Features::default()
+        .synchronization2(true)
+        .dynamic_rendering(true);
+
+    let device_info = vk::DeviceCreateInfo::default()
+        .queue_create_infos(&queue_infos)
+        .enabled_extension_names(&device_extensions)
+        .enabled_features(&core)
+        .push_next(&mut vulkan11)
+        .push_next(&mut vulkan12)
+        .push_next(&mut vulkan13);
+
+    let instance = surface.instance.clone();
+
+    // SAFETY: The physical device, queue family, and enabled features
+    // were checked during selection. The create info borrows live data.
+    let handle =
+        unsafe { instance.handle.create_device(physical, &device_info, None) }
+            .operation("create logical device")?;
+
+    let device = Rc::new(object::Device { handle, instance });
+
+    tracing::debug!("Vulkan logical device created");
+
+    // SAFETY: Queue zero was requested above.
+    let queue = unsafe { device.handle.get_device_queue(family, 0) };
+
+    Ok(Context { device, surface, physical, properties, queue, family })
 }
 
 fn create_surface(
