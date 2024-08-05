@@ -132,7 +132,7 @@ fn create_surface(
 
     tracing::debug!("Vulkan surface created");
 
-    Ok(object::Surface { handle, loader, instance, _window: window.clone() })
+    Ok(object::Surface { handle, loader, instance, window: window.clone() })
 }
 
 struct PhysicalDevice {
@@ -275,4 +275,103 @@ fn select_physical_device(
     };
 
     Err(VulkanError::NoGraphicsDevice(reason))
+}
+
+struct SurfaceConfig {
+    format: vk::SurfaceFormatKHR,
+    extent: vk::Extent2D,
+    image_count: u32,
+    transform: vk::SurfaceTransformFlagsKHR,
+    composite_alpha: vk::CompositeAlphaFlagsKHR,
+}
+
+fn surface_config(
+    context: &Context,
+) -> Result<Option<SurfaceConfig>, VulkanError> {
+    let (width, height) = context.surface.window.get_framebuffer_size();
+
+    let width = u32::try_from(width).unwrap_or(0);
+
+    let height = u32::try_from(height).unwrap_or(0);
+
+    if width == 0 || height == 0 {
+        return Ok(None);
+    }
+
+    // SAFETY: The physical device and surface belong to the same live
+    // instance.
+    let caps = unsafe {
+        context.surface.loader.get_physical_device_surface_capabilities(
+            context.physical,
+            context.surface.handle,
+        )
+    }
+    .operation("query surface capabilities")?;
+
+    let extent = if caps.current_extent.width == u32::MAX {
+        vk::Extent2D {
+            width: width.clamp(
+                caps.min_image_extent.width,
+                caps.max_image_extent.width,
+            ),
+            height: height.clamp(
+                caps.min_image_extent.height,
+                caps.max_image_extent.height,
+            ),
+        }
+    } else {
+        caps.current_extent
+    };
+
+    if extent.width == 0 || extent.height == 0 {
+        return Ok(None);
+    }
+
+    if !caps
+        .supported_usage_flags
+        .contains(vk::ImageUsageFlags::COLOR_ATTACHMENT)
+    {
+        return Err(VulkanError::NoSurfaceColorAttachment);
+    }
+
+    // SAFETY: The physical device and surface belong to the same live
+    // instance.
+    let formats = unsafe {
+        context.surface.loader.get_physical_device_surface_formats(
+            context.physical,
+            context.surface.handle,
+        )
+    }
+    .operation("query surface formats")?;
+
+    let format = formats
+        .iter()
+        .copied()
+        .find(|format| format.format == vk::Format::B8G8R8A8_SRGB)
+        .or_else(|| formats.first().copied())
+        .ok_or(VulkanError::NoSurfaceFormats)?;
+
+    let mut image_count = caps.min_image_count.saturating_add(1);
+
+    if caps.max_image_count != 0 {
+        image_count = image_count.min(caps.max_image_count);
+    }
+
+    let composite_alpha = [
+        vk::CompositeAlphaFlagsKHR::OPAQUE,
+        vk::CompositeAlphaFlagsKHR::PRE_MULTIPLIED,
+        vk::CompositeAlphaFlagsKHR::POST_MULTIPLIED,
+        vk::CompositeAlphaFlagsKHR::INHERIT,
+    ]
+    .into_iter()
+    .find(|flag| caps.supported_composite_alpha.contains(*flag))
+    .ok_or(VulkanError::NoCompositeAlpha)?;
+
+    Ok(Some(SurfaceConfig {
+        format,
+        extent,
+        image_count,
+        transform: caps.current_transform,
+        composite_alpha,
+    }))
 }

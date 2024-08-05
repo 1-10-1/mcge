@@ -13,6 +13,12 @@ pub(crate) enum VulkanError {
     NoGraphicsDevice(String),
     #[error("invalid queue family index: {0}")]
     QueueFamilyIndex(#[from] std::num::TryFromIntError),
+    #[error("surface has no formats")]
+    NoSurfaceFormats,
+    #[error("surface has no supported composite alpha mode")]
+    NoCompositeAlpha,
+    #[error("surface images do not support color attachments")]
+    NoSurfaceColorAttachment,
 }
 
 pub(super) trait VulkanResultExt<T> {
