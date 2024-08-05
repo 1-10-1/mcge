@@ -42,3 +42,18 @@ impl Drop for Device {
         unsafe { self.handle.destroy_device(None) };
     }
 }
+
+pub(super) struct Swapchain {
+    pub(super) handle: vk::SwapchainKHR,
+    pub(super) loader: ash::khr::swapchain::Device,
+    pub(super) _device: Rc<Device>,
+    pub(super) _surface: Rc<Surface>,
+}
+
+impl Drop for Swapchain {
+    fn drop(&mut self) {
+        // SAFETY: The retained device and surface outlive the swapchain.
+        // Its image views are destroyed before this owner is dropped.
+        unsafe { self.loader.destroy_swapchain(self.handle, None) };
+    }
+}

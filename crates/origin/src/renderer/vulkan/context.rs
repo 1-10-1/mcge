@@ -11,7 +11,7 @@ use super::{
 
 pub(crate) struct Context {
     pub(super) device: Rc<object::Device>,
-    pub(super) surface: object::Surface,
+    pub(super) surface: Rc<object::Surface>,
     pub(super) physical: vk::PhysicalDevice,
     pub(super) properties: vk::PhysicalDeviceProperties,
     pub(super) queue: vk::Queue,
@@ -19,7 +19,7 @@ pub(crate) struct Context {
 }
 
 pub(crate) fn create(window: &Rc<PWindow>) -> Result<Context, VulkanError> {
-    let surface = create_surface(window)?;
+    let surface = Rc::new(create_surface(window)?);
 
     let PhysicalDevice { handle: physical, properties, family } =
         select_physical_device(&surface)?;
@@ -373,5 +373,44 @@ fn surface_config(
         image_count,
         transform: caps.current_transform,
         composite_alpha,
+    }))
+}
+
+fn create_swapchain(
+    context: &Context,
+    config: &SurfaceConfig,
+    old_swapchain: vk::SwapchainKHR,
+) -> Result<Rc<object::Swapchain>, VulkanError> {
+    let loader = ash::khr::swapchain::Device::new(
+        &context.device.instance.handle,
+        &context.device.handle,
+    );
+
+    let info = vk::SwapchainCreateInfoKHR::default()
+        .surface(context.surface.handle)
+        .min_image_count(config.image_count)
+        .image_format(config.format.format)
+        .image_color_space(config.format.color_space)
+        .image_extent(config.extent)
+        .image_array_layers(1)
+        .image_usage(vk::ImageUsageFlags::COLOR_ATTACHMENT)
+        .image_sharing_mode(vk::SharingMode::EXCLUSIVE)
+        .pre_transform(config.transform)
+        .composite_alpha(config.composite_alpha)
+        .present_mode(vk::PresentModeKHR::FIFO)
+        .clipped(true)
+        .old_swapchain(old_swapchain);
+
+    // SAFETY: The settings were queried for this surface. A non-null
+    // old swapchain is the live swapchain for the same device and
+    // surface.
+    let handle = unsafe { loader.create_swapchain(&info, None) }
+        .operation("create swapchain")?;
+
+    Ok(Rc::new(object::Swapchain {
+        handle,
+        loader,
+        _device: context.device.clone(),
+        _surface: context.surface.clone(),
     }))
 }
