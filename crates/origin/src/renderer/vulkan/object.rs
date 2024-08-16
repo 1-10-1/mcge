@@ -57,3 +57,22 @@ impl Drop for Swapchain {
         unsafe { self.loader.destroy_swapchain(self.handle, None) };
     }
 }
+
+macro_rules! device_object {
+    ($name:ident, $handle:ty, $destroy:ident) => {
+        pub(super) struct $name {
+            pub(super) handle: $handle,
+            pub(super) device: Rc<Device>,
+        }
+
+        impl Drop for $name {
+            fn drop(&mut self) {
+                // SAFETY: The object belongs to the retained device and is
+                // destroyed once.
+                unsafe { self.device.handle.$destroy(self.handle, None) };
+            }
+        }
+    };
+}
+
+device_object!(ImageView, vk::ImageView, destroy_image_view);

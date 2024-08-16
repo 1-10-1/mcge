@@ -414,3 +414,66 @@ fn create_swapchain(
         _surface: context.surface.clone(),
     }))
 }
+
+// Views must be dropped before the swapchain that owns their images.
+pub(super) struct Presentation {
+    pub(super) views: Vec<object::ImageView>,
+    pub(super) images: Vec<vk::Image>,
+    pub(super) swapchain: Rc<object::Swapchain>,
+    pub(super) format: vk::SurfaceFormatKHR,
+    pub(super) extent: vk::Extent2D,
+}
+
+pub(super) fn create_presentation(
+    context: &Context,
+    old_swapchain: vk::SwapchainKHR,
+) -> Result<Option<Presentation>, VulkanError> {
+    let Some(config) = surface_config(context)? else {
+        return Ok(None);
+    };
+
+    let swapchain = create_swapchain(context, &config, old_swapchain)?;
+
+    // SAFETY: The swapchain is live and belongs to the retained device.
+    let images =
+        unsafe { swapchain.loader.get_swapchain_images(swapchain.handle) }
+            .operation("get swapchain images")?;
+
+    let mut views = Vec::with_capacity(images.len());
+
+    for &image in &images {
+        let info = vk::ImageViewCreateInfo::default()
+            .image(image)
+            .view_type(vk::ImageViewType::TYPE_2D)
+            .format(config.format.format)
+            .subresource_range(
+                vk::ImageSubresourceRange::default()
+                    .aspect_mask(vk::ImageAspectFlags::COLOR)
+                    .level_count(1)
+                    .layer_count(1),
+            );
+
+        // SAFETY: Each image belongs to the live swapchain on this device.
+        let handle =
+            unsafe { context.device.handle.create_image_view(&info, None) }
+                .operation("create image view")?;
+
+        views
+            .push(object::ImageView { handle, device: context.device.clone() });
+    }
+
+    tracing::debug!(
+        width = config.extent.width,
+        height = config.extent.height,
+        image_count = images.len(),
+        "Vulkan swapchain created"
+    );
+
+    Ok(Some(Presentation {
+        views,
+        images,
+        swapchain,
+        format: config.format,
+        extent: config.extent,
+    }))
+}
