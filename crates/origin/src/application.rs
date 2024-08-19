@@ -3,10 +3,10 @@ use std::{fmt, rc::Rc};
 use anyhow::{Context, Result};
 use glfw::{ClientApiHint, WindowHint, WindowMode};
 
-use crate::renderer::vulkan;
+use crate::renderer::vulkan::Renderer;
 
 pub struct Application {
-    _vulkan: vulkan::Context,
+    renderer: Renderer,
     window: Rc<glfw::PWindow>,
     glfw: glfw::Glfw,
 }
@@ -38,9 +38,10 @@ impl Application {
 
         let window = Rc::new(window);
 
-        let vulkan = vulkan::create(&window).context("initialize Vulkan")?;
+        let renderer =
+            Renderer::new(&window).context("initialize Vulkan renderer")?;
 
-        Ok(Self { _vulkan: vulkan, window, glfw })
+        Ok(Self { renderer, window, glfw })
     }
 
     pub fn run(mut self) {

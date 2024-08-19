@@ -9,7 +9,7 @@ use super::{
     object,
 };
 
-pub(crate) struct Context {
+pub(super) struct Context {
     pub(super) device: Rc<object::Device>,
     pub(super) surface: Rc<object::Surface>,
     pub(super) physical: vk::PhysicalDevice,
@@ -18,7 +18,7 @@ pub(crate) struct Context {
     pub(super) family: u32,
 }
 
-pub(crate) fn create(window: &Rc<PWindow>) -> Result<Context, VulkanError> {
+pub(super) fn create(window: &Rc<PWindow>) -> Result<Context, VulkanError> {
     let surface = Rc::new(create_surface(window)?);
 
     let PhysicalDevice { handle: physical, properties, family } =
