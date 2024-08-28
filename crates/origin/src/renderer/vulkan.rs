@@ -23,4 +23,23 @@ impl Renderer {
 
         Ok(Self { presentation, context })
     }
+
+    pub(crate) fn resize(&mut self) -> Result<(), VulkanError> {
+        let old_swapchain = self
+            .presentation
+            .as_ref()
+            .map_or(vk::SwapchainKHR::null(), |previous| {
+                previous.swapchain.handle
+            });
+
+        // No images have been acquired or submitted, so the previous
+        // presentation can be dropped as soon as a replacement is ready.
+        if let Some(presentation) =
+            context::create_presentation(&self.context, old_swapchain)?
+        {
+            self.presentation = Some(presentation);
+        }
+
+        Ok(())
+    }
 }

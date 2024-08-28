@@ -12,7 +12,7 @@ fn main() -> ExitCode {
         }
     };
 
-    match Application::new().map(Application::run) {
+    match Application::new().and_then(Application::run) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             tracing::error!(

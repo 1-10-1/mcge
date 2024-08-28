@@ -1,13 +1,14 @@
 use std::{fmt, rc::Rc};
 
 use anyhow::{Context, Result};
-use glfw::{ClientApiHint, WindowHint, WindowMode};
+use glfw::{ClientApiHint, WindowEvent, WindowHint, WindowMode};
 
 use crate::renderer::vulkan::Renderer;
 
 pub struct Application {
     renderer: Renderer,
     window: Rc<glfw::PWindow>,
+    events: glfw::GlfwReceiver<(f64, WindowEvent)>,
     glfw: glfw::Glfw,
 }
 
@@ -30,9 +31,11 @@ impl Application {
 
         glfw.window_hint(WindowHint::ClientApi(ClientApiHint::NoApi));
 
-        let (window, _events) = glfw
+        let (mut window, events) = glfw
             .create_window(800, 600, "Origin", WindowMode::Windowed)
             .context("create window")?;
+
+        window.set_framebuffer_size_polling(true);
 
         tracing::info!("window created");
 
@@ -41,14 +44,31 @@ impl Application {
         let renderer =
             Renderer::new(&window).context("initialize Vulkan renderer")?;
 
-        Ok(Self { renderer, window, glfw })
+        Ok(Self { renderer, window, events, glfw })
     }
 
-    pub fn run(mut self) {
+    pub fn run(mut self) -> Result<()> {
         while !self.window.should_close() {
             self.glfw.wait_events();
+
+            if self.window.should_close() {
+                break;
+            }
+
+            let mut framebuffer_changed = false;
+
+            for (_, event) in glfw::flush_messages(&self.events) {
+                framebuffer_changed |=
+                    matches!(event, WindowEvent::FramebufferSize(_, _));
+            }
+
+            if framebuffer_changed {
+                self.renderer.resize().context("resize Vulkan swapchain")?;
+            }
         }
 
         tracing::info!("window closed");
+
+        Ok(())
     }
 }
