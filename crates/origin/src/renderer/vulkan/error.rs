@@ -13,6 +13,8 @@ pub(crate) enum VulkanError {
     NoGraphicsDevice(String),
     #[error("invalid queue family index: {0}")]
     QueueFamilyIndex(#[from] std::num::TryFromIntError),
+    #[error("invalid command buffer count: {0}")]
+    CommandBufferCount(#[source] std::num::TryFromIntError),
     #[error("surface has no formats")]
     NoSurfaceFormats,
     #[error("surface has no supported composite alpha mode")]

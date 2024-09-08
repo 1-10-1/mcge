@@ -76,3 +76,4 @@ macro_rules! device_object {
 }
 
 device_object!(ImageView, vk::ImageView, destroy_image_view);
+device_object!(CommandPool, vk::CommandPool, destroy_command_pool);

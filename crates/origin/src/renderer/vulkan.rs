@@ -3,6 +3,7 @@ use std::rc::Rc;
 use ash::vk;
 use glfw::PWindow;
 
+mod command;
 mod context;
 mod error;
 mod object;
