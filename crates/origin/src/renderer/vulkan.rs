@@ -56,12 +56,19 @@ impl PresentationResources {
     }
 }
 
+enum PresentationState {
+    Ready,
+    Recreate,
+    Suspended,
+}
+
 pub(crate) struct Renderer {
     // Wait before dropping any resource that can be referenced by the queue.
     wait_for_device: WaitForDevice,
     presentation: Option<PresentationResources>,
     sync: [sync::FrameSync; FRAMES_IN_FLIGHT],
     current_frame: usize,
+    presentation_state: PresentationState,
     context: context::Context,
 }
 
@@ -81,6 +88,12 @@ impl Renderer {
                 })
                 .transpose()?;
 
+        let presentation_state = if presentation.is_some() {
+            PresentationState::Ready
+        } else {
+            PresentationState::Suspended
+        };
+
         let wait_for_device = WaitForDevice(context.device.clone());
 
         Ok(Self {
@@ -88,18 +101,20 @@ impl Renderer {
             presentation,
             sync,
             current_frame: 0,
+            presentation_state,
             context,
         })
     }
 
-    pub(crate) fn resize(&mut self) -> Result<(), VulkanError> {
-        let (width, height) =
-            self.context.surface.window.get_framebuffer_size();
+    pub(crate) fn framebuffer_changed(&mut self) {
+        self.presentation_state = PresentationState::Recreate;
+    }
 
-        if width <= 0 || height <= 0 {
-            return Ok(());
-        }
+    pub(crate) fn is_suspended(&self) -> bool {
+        matches!(self.presentation_state, PresentationState::Suspended)
+    }
 
+    fn resize(&mut self) -> Result<(), VulkanError> {
         let old_swapchain = if let Some(previous) = &self.presentation {
             self.wait_for_device.idle()?;
 
@@ -113,22 +128,51 @@ impl Renderer {
         {
             self.presentation =
                 Some(PresentationResources::new(&self.context, presentation)?);
+            self.presentation_state = PresentationState::Ready;
+        } else {
+            self.presentation_state = PresentationState::Suspended;
         }
 
         Ok(())
     }
 
     pub(crate) fn draw(&mut self) -> Result<(), VulkanError> {
-        let Some(resources) = &self.presentation else {
-            return Ok(());
-        };
-
         let (width, height) =
             self.context.surface.window.get_framebuffer_size();
 
         if width <= 0 || height <= 0 {
+            self.presentation_state = PresentationState::Suspended;
+
             return Ok(());
         }
+
+        if !matches!(self.presentation_state, PresentationState::Ready) {
+            self.resize()?;
+        }
+
+        if self.is_suspended() {
+            return Ok(());
+        }
+
+        let ready = match self.draw_frame() {
+            Err(VulkanError::Call {
+                result: vk::Result::ERROR_OUT_OF_DATE_KHR,
+                ..
+            }) => false,
+            result => result?,
+        };
+
+        if !ready {
+            self.presentation_state = PresentationState::Recreate;
+        }
+
+        Ok(())
+    }
+
+    fn draw_frame(&mut self) -> Result<bool, VulkanError> {
+        let Some(resources) = &self.presentation else {
+            return Ok(false);
+        };
 
         let slot = self.current_frame;
 
@@ -156,8 +200,10 @@ impl Renderer {
             )
         };
 
-        let (index, _) = match acquired {
-            Err(vk::Result::TIMEOUT | vk::Result::NOT_READY) => return Ok(()),
+        let (index, acquire_suboptimal) = match acquired {
+            Err(vk::Result::TIMEOUT | vk::Result::NOT_READY) => {
+                return Ok(true)
+            }
             result => result.operation("acquire swapchain image")?,
         };
 
@@ -206,11 +252,13 @@ impl Renderer {
 
         // SAFETY: This is the acquired image and its semaphore will be
         // signaled by the submission on this graphics/present queue.
-        unsafe { swapchain.loader.queue_present(self.context.queue, &present) }
-            .operation("present frame")?;
+        let present_suboptimal = unsafe {
+            swapchain.loader.queue_present(self.context.queue, &present)
+        }
+        .operation("present frame")?;
 
         self.current_frame = (slot + 1) % FRAMES_IN_FLIGHT;
 
-        Ok(())
+        Ok(!acquire_suboptimal && !present_suboptimal)
     }
 }

@@ -49,9 +49,11 @@ impl Application {
 
     pub fn run(mut self) -> Result<()> {
         while !self.window.should_close() {
-            self.renderer.draw().context("draw Vulkan frame")?;
-
-            self.glfw.wait_events();
+            if self.renderer.is_suspended() {
+                self.glfw.wait_events();
+            } else {
+                self.glfw.poll_events();
+            }
 
             if self.window.should_close() {
                 break;
@@ -65,8 +67,10 @@ impl Application {
             }
 
             if framebuffer_changed {
-                self.renderer.resize().context("resize Vulkan swapchain")?;
+                self.renderer.framebuffer_changed();
             }
+
+            self.renderer.draw().context("draw Vulkan frame")?;
         }
 
         tracing::info!("window closed");
