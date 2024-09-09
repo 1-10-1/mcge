@@ -25,7 +25,7 @@ impl PresentationResources {
         presentation: context::Presentation,
     ) -> Result<Self, VulkanError> {
         let frames = (0..FRAMES_IN_FLIGHT)
-            .map(|_| command::CommandResources::new(context, &presentation))
+            .map(|_| command::record(context, &presentation))
             .collect::<Result<Vec<_>, _>>()?;
 
         let render_finished = (0..presentation.images.len())
