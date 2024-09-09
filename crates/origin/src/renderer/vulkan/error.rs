@@ -21,6 +21,8 @@ pub(crate) enum VulkanError {
     NoCompositeAlpha,
     #[error("surface images do not support color attachments")]
     NoSurfaceColorAttachment,
+    #[error("swapchain returned invalid image index {0}")]
+    InvalidImageIndex(u32),
 }
 
 pub(super) trait VulkanResultExt<T> {

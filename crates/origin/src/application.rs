@@ -49,6 +49,8 @@ impl Application {
 
     pub fn run(mut self) -> Result<()> {
         while !self.window.should_close() {
+            self.renderer.draw().context("draw Vulkan frame")?;
+
             self.glfw.wait_events();
 
             if self.window.should_close() {

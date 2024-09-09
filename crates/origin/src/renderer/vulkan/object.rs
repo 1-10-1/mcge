@@ -37,8 +37,8 @@ pub(super) struct Device {
 
 impl Drop for Device {
     fn drop(&mut self) {
-        // SAFETY: No work is submitted to the device yet, and the
-        // retained instance stays live through destruction.
+        // SAFETY: The renderer waits before dropping its resources. The
+        // retained instance stays live through device destruction.
         unsafe { self.handle.destroy_device(None) };
     }
 }
