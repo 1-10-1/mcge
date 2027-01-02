@@ -25,8 +25,12 @@ impl Application {
             "initializing application"
         );
 
-        let _compiler = ShaderCompiler::new(shader_directory)
+        let compiler = ShaderCompiler::new(shader_directory)
             .context("create shader compiler")?;
+
+        compiler
+            .link("triangle", &["vertMain", "fragMain"])
+            .context("compile triangle shader")?;
 
         let mut glfw = glfw::init(|error, description| {
             tracing::error!(target: "glfw", ?error, %description, "GLFW error");

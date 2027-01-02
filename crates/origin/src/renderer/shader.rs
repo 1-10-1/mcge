@@ -18,6 +18,14 @@ pub enum ShaderError {
         #[source]
         source: NulError,
     },
+    #[error("failed to load shader: {0}")]
+    Load(#[source] slang::Error),
+    #[error("shader entry point '{0}' not found")]
+    MissingEntrypoint(String),
+    #[error("failed to compose shader: {0}")]
+    Compose(#[source] slang::Error),
+    #[error("failed to link shader: {0}")]
+    Link(#[source] slang::Error),
 }
 
 pub struct ShaderCompiler {
@@ -59,5 +67,36 @@ impl ShaderCompiler {
         );
 
         Ok(Self { session, _global_session: global })
+    }
+
+    pub(crate) fn link(
+        &self,
+        module_name: &str,
+        entrypoints: &[&str],
+    ) -> Result<(), ShaderError> {
+        tracing::info!(module = module_name, ?entrypoints, "compiling shader");
+
+        let module =
+            self.session.load_module(module_name).map_err(ShaderError::Load)?;
+
+        let mut components = vec![module.downcast().clone()];
+
+        for &name in entrypoints {
+            let entrypoint =
+                module.find_entry_point_by_name(name).ok_or_else(|| {
+                    ShaderError::MissingEntrypoint(name.to_owned())
+                })?;
+
+            components.push(entrypoint.downcast().clone());
+        }
+
+        let _program = self
+            .session
+            .create_composite_component_type(&components)
+            .map_err(ShaderError::Compose)?
+            .link()
+            .map_err(ShaderError::Link)?;
+
+        Ok(())
     }
 }
