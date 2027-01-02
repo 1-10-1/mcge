@@ -47,6 +47,7 @@ impl PresentationResources {
         context: &context::Context,
         presentation: context::Presentation,
         spirv: &[u32],
+        positions: &buffer::Buffer,
         previous: Option<&Self>,
     ) -> Result<Self, VulkanError> {
         let format = presentation.format.format;
@@ -59,7 +60,14 @@ impl PresentationResources {
         };
 
         let frames = (0..FRAMES_IN_FLIGHT)
-            .map(|_| command::record(context, &presentation, &pipeline))
+            .map(|_| {
+                command::record(
+                    context,
+                    &presentation,
+                    &pipeline,
+                    positions.address(),
+                )
+            })
             .collect::<Result<Vec<_>, _>>()?;
 
         let render_finished = (0..presentation.images.len())
@@ -81,6 +89,7 @@ pub struct Renderer {
     wait_for_device: WaitForDevice,
     presentation: Option<PresentationResources>,
     sync: [sync::FrameSync; FRAMES_IN_FLIGHT],
+    positions: buffer::Buffer,
     current_frame: usize,
     presentation_state: PresentationState,
     spirv: Vec<u32>,
@@ -94,6 +103,18 @@ impl Renderer {
     ) -> Result<Self, VulkanError> {
         let context = context::create(window)?;
 
+        let allocator = buffer::Allocator::new(&context)?;
+
+        let vertices = [[0.0_f32, -0.6], [0.6, 0.6], [-0.6, 0.6]];
+        let bytes = vertices.map(|position| position.map(f32::to_ne_bytes));
+
+        let positions = buffer::Buffer::upload(
+            &context,
+            &allocator,
+            bytes.as_flattened().as_flattened(),
+            vk::BufferUsageFlags::STORAGE_BUFFER,
+        )?;
+
         let sync = [
             sync::FrameSync::new(&context.device)?,
             sync::FrameSync::new(&context.device)?,
@@ -106,6 +127,7 @@ impl Renderer {
                         &context,
                         presentation,
                         &spirv,
+                        &positions,
                         None,
                     )
                 })
@@ -123,6 +145,7 @@ impl Renderer {
             wait_for_device,
             presentation,
             sync,
+            positions,
             current_frame: 0,
             presentation_state,
             spirv,
@@ -154,6 +177,7 @@ impl Renderer {
                 &self.context,
                 presentation,
                 &self.spirv,
+                &self.positions,
                 self.presentation.as_ref(),
             )?);
             self.presentation_state = PresentationState::Ready;

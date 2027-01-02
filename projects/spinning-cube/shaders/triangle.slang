@@ -1,3 +1,9 @@
+struct PushConstants {
+    vk::BufferPointer<float2, 8> positions;
+};
+
+[[vk::push_constant]] PushConstants pushConstants;
+
 struct VertexOutput {
     float4 position : SV_Position;
     float3 color : COLOR0;
@@ -5,12 +11,6 @@ struct VertexOutput {
 
 [shader("vertex")]
 VertexOutput vertMain(uint vertexId : SV_VertexID) {
-    float2 positions[3] = {
-        float2(0.0, -0.6),
-        float2(0.6, 0.6),
-        float2(-0.6, 0.6),
-    };
-
     float3 colors[3] = {
         float3(1.0, 0.0, 0.0),
         float3(0.0, 1.0, 0.0),
@@ -18,7 +18,7 @@ VertexOutput vertMain(uint vertexId : SV_VertexID) {
     };
     VertexOutput output;
 
-    output.position = float4(positions[vertexId], 0.0, 1.0);
+    output.position = float4(pushConstants.positions.getPtr()[vertexId], 0.0, 1.0);
 
     output.color = colors[vertexId];
 

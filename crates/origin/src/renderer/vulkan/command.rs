@@ -52,6 +52,7 @@ pub(super) fn record(
     context: &context::Context,
     presentation: &context::Presentation,
     pipeline: &pipeline::Pipeline,
+    positions: vk::DeviceAddress,
 ) -> Result<CommandResources, VulkanError> {
     let resources = CommandResources::new(context, presentation)?;
 
@@ -144,6 +145,14 @@ pub(super) fn record(
 
             device.cmd_set_viewport(command, 0, &viewport);
             device.cmd_set_scissor(command, 0, &scissor);
+
+            device.cmd_push_constants(
+                command,
+                pipeline.layout.handle,
+                vk::ShaderStageFlags::VERTEX,
+                0,
+                &positions.to_ne_bytes(),
+            );
 
             device.cmd_draw(command, 3, 1, 0, 0);
 

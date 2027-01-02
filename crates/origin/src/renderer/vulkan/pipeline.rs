@@ -9,7 +9,7 @@ use super::{
 
 pub(super) struct Pipeline {
     pub(super) handle: object::GraphicsPipeline,
-    _layout: object::PipelineLayout,
+    pub(super) layout: object::PipelineLayout,
 }
 
 pub(super) fn create(
@@ -17,10 +17,14 @@ pub(super) fn create(
     format: vk::Format,
     spirv: &[u32],
 ) -> Result<Pipeline, VulkanError> {
-    let layout_info = vk::PipelineLayoutCreateInfo::default();
+    let ranges = [vk::PushConstantRange::default()
+        .stage_flags(vk::ShaderStageFlags::VERTEX)
+        .size(8)];
 
-    // SAFETY: The layout info has no descriptor layouts or push
-    // constants.
+    let layout_info =
+        vk::PipelineLayoutCreateInfo::default().push_constant_ranges(&ranges);
+
+    // SAFETY: The range covers the vertex shader's single device address.
     let handle =
         unsafe { device.handle.create_pipeline_layout(&layout_info, None) }
             .operation("create pipeline layout")?;
@@ -117,5 +121,5 @@ pub(super) fn create(
 
     let handle = object::GraphicsPipeline { handle, device: device.clone() };
 
-    Ok(Pipeline { handle, _layout: layout })
+    Ok(Pipeline { handle, layout })
 }
