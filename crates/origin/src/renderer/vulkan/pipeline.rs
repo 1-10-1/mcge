@@ -16,7 +16,7 @@ pub(super) fn create(
     device: &Rc<object::Device>,
     format: vk::Format,
     spirv: &[u32],
-) -> Result<object::PipelineLayout, VulkanError> {
+) -> Result<Pipeline, VulkanError> {
     let layout_info = vk::PipelineLayoutCreateInfo::default();
 
     // SAFETY: The layout info has no descriptor layouts or push
@@ -82,7 +82,7 @@ pub(super) fn create(
     let mut rendering = vk::PipelineRenderingCreateInfo::default()
         .color_attachment_formats(&color_formats);
 
-    let _pipeline_info = [vk::GraphicsPipelineCreateInfo::default()
+    let pipeline_info = [vk::GraphicsPipelineCreateInfo::default()
         .stages(&stages)
         .vertex_input_state(&vertex_input)
         .input_assembly_state(&assembly)
@@ -94,5 +94,28 @@ pub(super) fn create(
         .layout(layout.handle)
         .push_next(&mut rendering)];
 
-    Ok(layout)
+    // SAFETY: The pipeline state, layout and shader module remain live
+    // through creation.
+    let pipelines = unsafe {
+        device.handle.create_graphics_pipelines(
+            vk::PipelineCache::null(),
+            &pipeline_info,
+            None,
+        )
+    }
+    .map_err(|(pipelines, result)| {
+        for handle in pipelines {
+            // SAFETY: These are null handles or belong to this device.
+            unsafe { device.handle.destroy_pipeline(handle, None) };
+        }
+
+        result
+    })
+    .operation("create graphics pipeline")?;
+
+    let handle = pipelines.into_iter().next().ok_or(VulkanError::NoPipeline)?;
+
+    let handle = object::GraphicsPipeline { handle, device: device.clone() };
+
+    Ok(Pipeline { handle, _layout: layout })
 }

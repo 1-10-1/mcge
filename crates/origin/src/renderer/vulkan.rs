@@ -37,6 +37,7 @@ impl Drop for WaitForDevice {
 struct PresentationResources {
     frames: Vec<command::CommandResources>,
     render_finished: Vec<object::Semaphore>,
+    pipeline: Rc<pipeline::Pipeline>,
     presentation: context::Presentation,
 }
 
@@ -44,7 +45,18 @@ impl PresentationResources {
     fn new(
         context: &context::Context,
         presentation: context::Presentation,
+        spirv: &[u32],
+        previous: Option<&Self>,
     ) -> Result<Self, VulkanError> {
+        let format = presentation.format.format;
+
+        let pipeline = match previous {
+            Some(previous) if previous.presentation.format.format == format => {
+                previous.pipeline.clone()
+            }
+            _ => Rc::new(pipeline::create(&context.device, format, spirv)?),
+        };
+
         let frames = (0..FRAMES_IN_FLIGHT)
             .map(|_| command::record(context, &presentation))
             .collect::<Result<Vec<_>, _>>()?;
@@ -53,7 +65,7 @@ impl PresentationResources {
             .map(|_| sync::semaphore(&context.device))
             .collect::<Result<Vec<_>, _>>()?;
 
-        Ok(Self { frames, render_finished, presentation })
+        Ok(Self { frames, render_finished, pipeline, presentation })
     }
 }
 
@@ -89,7 +101,12 @@ impl Renderer {
         let presentation =
             context::create_presentation(&context, vk::SwapchainKHR::null())?
                 .map(|presentation| {
-                    PresentationResources::new(&context, presentation)
+                    PresentationResources::new(
+                        &context,
+                        presentation,
+                        &spirv,
+                        None,
+                    )
                 })
                 .transpose()?;
 
@@ -132,8 +149,12 @@ impl Renderer {
         if let Some(presentation) =
             context::create_presentation(&self.context, old_swapchain)?
         {
-            self.presentation =
-                Some(PresentationResources::new(&self.context, presentation)?);
+            self.presentation = Some(PresentationResources::new(
+                &self.context,
+                presentation,
+                &self.spirv,
+                self.presentation.as_ref(),
+            )?);
             self.presentation_state = PresentationState::Ready;
         } else {
             self.presentation_state = PresentationState::Suspended;

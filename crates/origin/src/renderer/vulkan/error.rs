@@ -2,7 +2,7 @@ use ash::vk;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
-pub(crate) enum VulkanError {
+pub enum VulkanError {
     #[error("failed to load Vulkan: {0}")]
     Loader(#[from] ash::LoadingError),
     #[error("native window or display handle unavailable: {0}")]
@@ -23,6 +23,8 @@ pub(crate) enum VulkanError {
     NoSurfaceColorAttachment,
     #[error("swapchain returned invalid image index {0}")]
     InvalidImageIndex(u32),
+    #[error("pipeline creation returned no pipeline")]
+    NoPipeline,
 }
 
 pub(super) trait VulkanResultExt<T> {
