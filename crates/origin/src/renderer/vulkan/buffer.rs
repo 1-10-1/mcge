@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use ash::vk;
-use vk_mem::{Alloc, AllocationCreateFlags, AllocationCreateInfo};
+use vk_mem::{Alloc, AllocationCreateFlags, AllocationCreateInfo, MemoryUsage};
 
 use super::{
     context::Context,
@@ -94,6 +94,59 @@ impl Buffer {
             allocation,
             writable_bytes,
         })
+    }
+
+    pub(super) fn writable(
+        allocator: &Rc<Allocator>,
+        size: vk::DeviceSize,
+        usage: vk::BufferUsageFlags,
+    ) -> Result<Self, VulkanError> {
+        Self::new(
+            allocator,
+            size,
+            usage,
+            &AllocationCreateInfo {
+                usage: MemoryUsage::AutoPreferHost,
+                flags: AllocationCreateFlags::HOST_ACCESS_SEQUENTIAL_WRITE,
+                ..Default::default()
+            },
+        )
+    }
+
+    pub(super) fn write(&mut self, bytes: &[u8]) -> Result<(), VulkanError> {
+        let size = vk::DeviceSize::try_from(bytes.len())?;
+
+        if size > self.writable_bytes {
+            return Err(VulkanError::InvalidResource(
+                "write exceeds mapped buffer capacity",
+            ));
+        }
+
+        if bytes.is_empty() {
+            return Ok(());
+        }
+
+        let memory = &self.allocator.memory;
+
+        // SAFETY: The capacity is nonzero only for host-accessible
+        // allocations. The slice fits, does not alias mapped GPU
+        // memory, and earlier GPU readers have completed. Always
+        // unmap after a successful map.
+        unsafe {
+            let mapped = memory
+                .map_memory(&mut self.allocation)
+                .operation("map upload buffer")?;
+
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), mapped, bytes.len());
+
+            let flush = memory.flush_allocation(&self.allocation, 0, size);
+
+            memory.unmap_memory(&mut self.allocation);
+
+            flush.operation("flush upload buffer")?;
+        }
+
+        Ok(())
     }
 
     pub(super) const fn handle(&self) -> vk::Buffer {
