@@ -1,4 +1,4 @@
-use std::process::ExitCode;
+use std::{path::Path, process::ExitCode};
 
 use origin::{application::Application, logging};
 
@@ -12,7 +12,9 @@ fn main() -> ExitCode {
         }
     };
 
-    match Application::new().and_then(Application::run) {
+    let shaders = Path::new(env!("CARGO_MANIFEST_DIR")).join("shaders");
+
+    match Application::new(&shaders).and_then(Application::run) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             tracing::error!(

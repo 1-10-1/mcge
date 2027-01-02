@@ -1,9 +1,9 @@
-use std::{fmt, rc::Rc};
+use std::{fmt, path::Path, rc::Rc};
 
 use anyhow::{Context, Result};
 use glfw::{ClientApiHint, WindowEvent, WindowHint, WindowMode};
 
-use crate::renderer::vulkan::Renderer;
+use crate::renderer::{shader::ShaderCompiler, vulkan::Renderer};
 
 pub struct Application {
     renderer: Renderer,
@@ -19,8 +19,14 @@ impl fmt::Debug for Application {
 }
 
 impl Application {
-    pub fn new() -> Result<Self> {
-        tracing::info!("initializing application");
+    pub fn new(shader_directory: &Path) -> Result<Self> {
+        tracing::info!(
+            shader_directory = %shader_directory.display(),
+            "initializing application"
+        );
+
+        let _compiler = ShaderCompiler::new(shader_directory)
+            .context("create shader compiler")?;
 
         let mut glfw = glfw::init(|error, description| {
             tracing::error!(target: "glfw", ?error, %description, "GLFW error");
