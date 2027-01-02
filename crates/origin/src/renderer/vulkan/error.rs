@@ -11,8 +11,10 @@ pub enum VulkanError {
     Call { operation: &'static str, result: vk::Result },
     #[error("no suitable Vulkan graphics device: {0}")]
     NoGraphicsDevice(String),
-    #[error("invalid queue family index: {0}")]
-    QueueFamilyIndex(#[from] std::num::TryFromIntError),
+    #[error("invalid GPU resource: {0}")]
+    InvalidResource(&'static str),
+    #[error("invalid size or queue index: {0}")]
+    IntegerConversion(#[from] std::num::TryFromIntError),
     #[error("invalid command buffer count: {0}")]
     CommandBufferCount(#[source] std::num::TryFromIntError),
     #[error("surface has no formats")]
