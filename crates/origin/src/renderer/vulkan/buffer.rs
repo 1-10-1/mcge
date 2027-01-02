@@ -149,6 +149,73 @@ impl Buffer {
         Ok(())
     }
 
+    pub(super) fn staging(
+        allocator: &Rc<Allocator>,
+        bytes: &[u8],
+    ) -> Result<Self, VulkanError> {
+        let mut buffer = Self::writable(
+            allocator,
+            vk::DeviceSize::try_from(bytes.len())?,
+            vk::BufferUsageFlags::TRANSFER_SRC,
+        )?;
+
+        buffer.write(bytes)?;
+
+        Ok(buffer)
+    }
+
+    pub(super) fn upload(
+        context: &Context,
+        allocator: &Rc<Allocator>,
+        bytes: &[u8],
+        usage: vk::BufferUsageFlags,
+    ) -> Result<Self, VulkanError> {
+        let staging = Self::staging(allocator, bytes)?;
+
+        let size = vk::DeviceSize::try_from(bytes.len())?;
+
+        let buffer = Self::new(
+            allocator,
+            size,
+            usage | vk::BufferUsageFlags::TRANSFER_DST,
+            &AllocationCreateInfo {
+                usage: MemoryUsage::AutoPreferDevice,
+                ..Default::default()
+            },
+        )?;
+
+        submit_upload(context, |device, cmd| {
+            let regions = [vk::BufferCopy::default().size(size)];
+
+            let visible = [vk::MemoryBarrier::default()
+                .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)
+                .dst_access_mask(vk::AccessFlags::MEMORY_READ)];
+
+            // SAFETY: Both buffers remain live until submission completes,
+            // and the copy covers exactly their common size.
+            unsafe {
+                device.cmd_copy_buffer(
+                    cmd,
+                    staging.handle(),
+                    buffer.handle(),
+                    &regions,
+                );
+
+                device.cmd_pipeline_barrier(
+                    cmd,
+                    vk::PipelineStageFlags::TRANSFER,
+                    vk::PipelineStageFlags::ALL_COMMANDS,
+                    vk::DependencyFlags::empty(),
+                    &visible,
+                    &[],
+                    &[],
+                );
+            }
+        })?;
+
+        Ok(buffer)
+    }
+
     pub(super) const fn handle(&self) -> vk::Buffer {
         self.handle
     }
@@ -159,5 +226,67 @@ impl Buffer {
         // SAFETY: Buffer and memory were both created with device-address
         // support.
         unsafe { self.allocator.device.handle.get_buffer_device_address(&info) }
+    }
+}
+
+pub(super) fn submit_upload(
+    context: &Context,
+    record: impl FnOnce(&ash::Device, vk::CommandBuffer),
+) -> Result<(), VulkanError> {
+    let device = &context.device.handle;
+
+    let info = vk::CommandPoolCreateInfo::default()
+        .queue_family_index(context.family)
+        .flags(vk::CommandPoolCreateFlags::TRANSIENT);
+
+    // SAFETY: The graphics queue belongs to this device. The pool owns
+    // its command buffer and outlives the one pending submission.
+    unsafe {
+        let handle = device
+            .create_command_pool(&info, None)
+            .operation("create upload pool")?;
+
+        let pool =
+            object::CommandPool { handle, device: context.device.clone() };
+
+        let alloc = vk::CommandBufferAllocateInfo::default()
+            .command_pool(pool.handle)
+            .level(vk::CommandBufferLevel::PRIMARY)
+            .command_buffer_count(1);
+
+        let commands = device
+            .allocate_command_buffers(&alloc)
+            .operation("allocate upload commands")?;
+
+        let cmd = commands[0];
+
+        let begin = vk::CommandBufferBeginInfo::default()
+            .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
+
+        device.begin_command_buffer(cmd, &begin).operation("begin upload")?;
+
+        record(device, cmd);
+
+        device.end_command_buffer(cmd).operation("end upload")?;
+
+        let submits = [vk::SubmitInfo::default().command_buffers(&commands)];
+
+        device
+            .queue_submit(context.queue, &submits, vk::Fence::null())
+            .operation("submit upload")?;
+
+        loop {
+            // A memory error does not establish completion. Keep resources live
+            // until the queue completes or the device is lost.
+            match device.queue_wait_idle(context.queue) {
+                Err(
+                    vk::Result::ERROR_OUT_OF_HOST_MEMORY
+                    | vk::Result::ERROR_OUT_OF_DEVICE_MEMORY,
+                ) => {
+                    std::thread::yield_now();
+                }
+                result => return result.operation("wait for upload"),
+            }
+        }
     }
 }
