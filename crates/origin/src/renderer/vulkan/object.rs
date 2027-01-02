@@ -15,7 +15,7 @@ impl Drop for Instance {
     }
 }
 
-pub(crate) struct Surface {
+pub(super) struct Surface {
     pub(super) handle: vk::SurfaceKHR,
     pub(super) loader: ash::khr::surface::Instance,
     pub(super) instance: Rc<Instance>,
@@ -76,6 +76,9 @@ macro_rules! device_object {
 }
 
 device_object!(ImageView, vk::ImageView, destroy_image_view);
+device_object!(PipelineLayout, vk::PipelineLayout, destroy_pipeline_layout);
+device_object!(ShaderModule, vk::ShaderModule, destroy_shader_module);
+device_object!(GraphicsPipeline, vk::Pipeline, destroy_pipeline);
 device_object!(CommandPool, vk::CommandPool, destroy_command_pool);
 device_object!(Semaphore, vk::Semaphore, destroy_semaphore);
 device_object!(Fence, vk::Fence, destroy_fence);

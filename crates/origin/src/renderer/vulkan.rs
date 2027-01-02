@@ -7,6 +7,7 @@ mod command;
 mod context;
 mod error;
 mod object;
+mod pipeline;
 mod sync;
 
 use error::{VulkanError, VulkanResultExt};

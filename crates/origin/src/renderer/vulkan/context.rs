@@ -205,7 +205,7 @@ fn select_physical_device(
         // SAFETY: The device belongs to the instance and the feature
         // chain points to live output structs.
         unsafe {
-            instance.get_physical_device_features2(physical, &mut features)
+            instance.get_physical_device_features2(physical, &mut features);
         };
 
         let missing: Vec<_> = [
