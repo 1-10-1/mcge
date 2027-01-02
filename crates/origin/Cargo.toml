@@ -10,6 +10,7 @@ ash.workspace = true
 ash-window.workspace = true
 glfw.workspace = true
 raw-window-handle.workspace = true
+shader-slang.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

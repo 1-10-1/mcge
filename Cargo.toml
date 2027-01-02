@@ -20,6 +20,7 @@ glfw = { version = "0.63", default-features = false, features = [
     "wayland",
     "raw-window-handle-v0-6",
 ] }
+shader-slang = "0.1.0"
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
