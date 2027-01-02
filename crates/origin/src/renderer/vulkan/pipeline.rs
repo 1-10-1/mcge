@@ -14,6 +14,7 @@ pub(super) struct Pipeline {
 
 pub(super) fn create(
     device: &Rc<object::Device>,
+    format: vk::Format,
     spirv: &[u32],
 ) -> Result<object::PipelineLayout, VulkanError> {
     let layout_info = vk::PipelineLayoutCreateInfo::default();
@@ -35,7 +36,7 @@ pub(super) fn create(
 
     let module = object::ShaderModule { handle, device: device.clone() };
 
-    let _stages = [
+    let stages = [
         vk::PipelineShaderStageCreateInfo::default()
             .stage(vk::ShaderStageFlags::VERTEX)
             .module(module.handle)
@@ -45,6 +46,53 @@ pub(super) fn create(
             .module(module.handle)
             .name(c"fragMain"),
     ];
+
+    let vertex_input = vk::PipelineVertexInputStateCreateInfo::default();
+
+    let assembly = vk::PipelineInputAssemblyStateCreateInfo::default()
+        .topology(vk::PrimitiveTopology::TRIANGLE_LIST);
+
+    let viewport = vk::PipelineViewportStateCreateInfo::default()
+        .viewport_count(1)
+        .scissor_count(1);
+
+    let dynamic_states =
+        [vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR];
+
+    let dynamic = vk::PipelineDynamicStateCreateInfo::default()
+        .dynamic_states(&dynamic_states);
+
+    let raster = vk::PipelineRasterizationStateCreateInfo::default()
+        .polygon_mode(vk::PolygonMode::FILL)
+        .cull_mode(vk::CullModeFlags::NONE)
+        .front_face(vk::FrontFace::CLOCKWISE)
+        .line_width(1.0);
+
+    let multisample = vk::PipelineMultisampleStateCreateInfo::default()
+        .rasterization_samples(vk::SampleCountFlags::TYPE_1);
+
+    let blend_attachments = [vk::PipelineColorBlendAttachmentState::default()
+        .color_write_mask(vk::ColorComponentFlags::RGBA)];
+
+    let blend = vk::PipelineColorBlendStateCreateInfo::default()
+        .attachments(&blend_attachments);
+
+    let color_formats = [format];
+
+    let mut rendering = vk::PipelineRenderingCreateInfo::default()
+        .color_attachment_formats(&color_formats);
+
+    let _pipeline_info = [vk::GraphicsPipelineCreateInfo::default()
+        .stages(&stages)
+        .vertex_input_state(&vertex_input)
+        .input_assembly_state(&assembly)
+        .viewport_state(&viewport)
+        .dynamic_state(&dynamic)
+        .rasterization_state(&raster)
+        .multisample_state(&multisample)
+        .color_blend_state(&blend)
+        .layout(layout.handle)
+        .push_next(&mut rendering)];
 
     Ok(layout)
 }
