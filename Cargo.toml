@@ -13,6 +13,7 @@ origin = { path = "crates/origin" }
 anyhow = "1"
 ash = "0.38.0"
 ash-window = "0.13.0"
+vk-mem = "0.5.0"
 raw-window-handle = { version = "0.6", features = ["std"] }
 glfw = { version = "0.63", default-features = false, features = [
     "src-build",
