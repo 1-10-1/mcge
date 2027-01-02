@@ -28,8 +28,8 @@ impl Application {
         let compiler = ShaderCompiler::new(shader_directory)
             .context("create shader compiler")?;
 
-        compiler
-            .link("triangle", &["vertMain", "fragMain"])
+        let spirv = compiler
+            .compile("triangle", &["vertMain", "fragMain"])
             .context("compile triangle shader")?;
 
         let mut glfw = glfw::init(|error, description| {
@@ -51,8 +51,8 @@ impl Application {
 
         let window = Rc::new(window);
 
-        let renderer =
-            Renderer::new(&window).context("initialize Vulkan renderer")?;
+        let renderer = Renderer::new(&window, spirv)
+            .context("initialize Vulkan renderer")?;
 
         Ok(Self { renderer, window, events, glfw })
     }

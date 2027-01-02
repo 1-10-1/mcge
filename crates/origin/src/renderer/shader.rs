@@ -26,6 +26,10 @@ pub enum ShaderError {
     Compose(#[source] slang::Error),
     #[error("failed to link shader: {0}")]
     Link(#[source] slang::Error),
+    #[error("failed to generate SPIR-V: {0}")]
+    Generate(#[source] slang::Error),
+    #[error("Slang returned SPIR-V with invalid byte length {0}")]
+    InvalidSpirv(usize),
 }
 
 pub struct ShaderCompiler {
@@ -69,11 +73,11 @@ impl ShaderCompiler {
         Ok(Self { session, _global_session: global })
     }
 
-    pub(crate) fn link(
+    pub(crate) fn compile(
         &self,
         module_name: &str,
         entrypoints: &[&str],
-    ) -> Result<(), ShaderError> {
+    ) -> Result<Vec<u32>, ShaderError> {
         tracing::info!(module = module_name, ?entrypoints, "compiling shader");
 
         let module =
@@ -90,13 +94,27 @@ impl ShaderCompiler {
             components.push(entrypoint.downcast().clone());
         }
 
-        let _program = self
+        let program = self
             .session
             .create_composite_component_type(&components)
             .map_err(ShaderError::Compose)?
             .link()
             .map_err(ShaderError::Link)?;
 
-        Ok(())
+        let spirv = program.target_code(0).map_err(ShaderError::Generate)?;
+
+        let (words, remainder) = spirv.as_slice().as_chunks::<4>();
+
+        if !remainder.is_empty() {
+            return Err(ShaderError::InvalidSpirv(spirv.as_slice().len()));
+        }
+
+        tracing::info!(
+            module = module_name,
+            bytes = spirv.as_slice().len(),
+            "shader compiled"
+        );
+
+        Ok(words.iter().map(|word| u32::from_le_bytes(*word)).collect())
     }
 }

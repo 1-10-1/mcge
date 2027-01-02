@@ -62,18 +62,22 @@ enum PresentationState {
     Suspended,
 }
 
-pub(crate) struct Renderer {
+pub struct Renderer {
     // Wait before dropping any resource that can be referenced by the queue.
     wait_for_device: WaitForDevice,
     presentation: Option<PresentationResources>,
     sync: [sync::FrameSync; FRAMES_IN_FLIGHT],
     current_frame: usize,
     presentation_state: PresentationState,
+    spirv: Vec<u32>,
     context: context::Context,
 }
 
 impl Renderer {
-    pub(crate) fn new(window: &Rc<PWindow>) -> Result<Self, VulkanError> {
+    pub(crate) fn new(
+        window: &Rc<PWindow>,
+        spirv: Vec<u32>,
+    ) -> Result<Self, VulkanError> {
         let context = context::create(window)?;
 
         let sync = [
@@ -102,6 +106,7 @@ impl Renderer {
             sync,
             current_frame: 0,
             presentation_state,
+            spirv,
             context,
         })
     }
