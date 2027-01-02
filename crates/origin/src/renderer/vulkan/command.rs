@@ -5,7 +5,7 @@ use ash::vk;
 use super::{
     context,
     error::{VulkanError, VulkanResultExt},
-    object,
+    object, pipeline,
 };
 
 pub(super) struct CommandResources {
@@ -51,10 +51,24 @@ impl CommandResources {
 pub(super) fn record(
     context: &context::Context,
     presentation: &context::Presentation,
+    pipeline: &pipeline::Pipeline,
 ) -> Result<CommandResources, VulkanError> {
     let resources = CommandResources::new(context, presentation)?;
 
     let device = &context.device.handle;
+
+    let extent = presentation.extent;
+
+    let scissor = [vk::Rect2D { offset: vk::Offset2D::default(), extent }];
+
+    let viewport = [vk::Viewport {
+        x: 0.0,
+        y: 0.0,
+        width: extent.width as f32,
+        height: extent.height as f32,
+        min_depth: 0.0,
+        max_depth: 1.0,
+    }];
 
     for ((&command, &image), view) in resources
         .commands
@@ -86,10 +100,7 @@ pub(super) fn record(
             })];
 
         let rendering = vk::RenderingInfo::default()
-            .render_area(vk::Rect2D {
-                offset: vk::Offset2D::default(),
-                extent: presentation.extent,
-            })
+            .render_area(scissor[0])
             .layer_count(1)
             .color_attachments(&colors);
 
@@ -102,15 +113,15 @@ pub(super) fn record(
             .subresource_range(range)
             .src_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE)];
 
-        // SAFETY: The buffer is newly allocated. The presentation owns
-        // the referenced image and view for the command buffer's lifetime.
+        // SAFETY: The buffer is newly allocated. Presentation resources
+        // retain the matching pipeline and image views until the pool drops.
         unsafe {
             device
                 .begin_command_buffer(
                     command,
                     &vk::CommandBufferBeginInfo::default(),
                 )
-                .operation("begin clear command buffer")?;
+                .operation("begin draw command buffer")?;
 
             // The acquire semaphore is also waited at COLOR_ATTACHMENT_OUTPUT.
             device.cmd_pipeline_barrier(
@@ -124,6 +135,18 @@ pub(super) fn record(
             );
 
             device.cmd_begin_rendering(command, &rendering);
+
+            device.cmd_bind_pipeline(
+                command,
+                vk::PipelineBindPoint::GRAPHICS,
+                pipeline.handle.handle,
+            );
+
+            device.cmd_set_viewport(command, 0, &viewport);
+            device.cmd_set_scissor(command, 0, &scissor);
+
+            device.cmd_draw(command, 3, 1, 0, 0);
+
             device.cmd_end_rendering(command);
 
             device.cmd_pipeline_barrier(
@@ -138,7 +161,7 @@ pub(super) fn record(
 
             device
                 .end_command_buffer(command)
-                .operation("end clear command buffer")?;
+                .operation("end draw command buffer")?;
         }
     }
 

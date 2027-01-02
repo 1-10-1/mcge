@@ -58,7 +58,7 @@ impl PresentationResources {
         };
 
         let frames = (0..FRAMES_IN_FLIGHT)
-            .map(|_| command::record(context, &presentation))
+            .map(|_| command::record(context, &presentation, &pipeline))
             .collect::<Result<Vec<_>, _>>()?;
 
         let render_finished = (0..presentation.images.len())
